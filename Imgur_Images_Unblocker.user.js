@@ -1,7 +1,7 @@
 // ==UserScript==
 //
 // @name         Imgur Images Unblocker
-// @version      2.5
+// @version      2.6
 // @namespace    https://github.com/Purfview/Imgur-Images-Unblocker
 // @description  Loads images from Imgur/PIXhost in the blocked countries
 // @icon         https://proxy.duckduckgo.com/iu/?u=https://imgur.com/favicon.ico
@@ -17,6 +17,8 @@
 //
 // ==/UserScript==
 /*=========================  Version History  ==================================
+
+2.6 -    Fixed: Race condition issue in Chromium-based browsers.
 
 2.5 -    Convert thumbnailed PIXhost "/show/" links to direct links. [not in styles]
 
@@ -139,6 +141,10 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', mainFunc, { once: true });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mainFunc, { once: true });
+  } else {
+      mainFunc();
+  }
 })();
 
