@@ -1,7 +1,7 @@
 // ==UserScript==
 //
 // @name         Imgur Images Unblocker
-// @version      2.6
+// @version      2.7
 // @namespace    https://github.com/Purfview/Imgur-Images-Unblocker
 // @description  Loads images from Imgur/PIXhost in the blocked countries
 // @icon         https://proxy.duckduckgo.com/iu/?u=https://imgur.com/favicon.ico
@@ -14,9 +14,13 @@
 //
 // @match        *://*/*
 // @run-at       document-start
+// @noframes
 //
 // ==/UserScript==
 /*=========================  Version History  ==================================
+
+2.7 -    Allow MutationObserver if Imgur/PIXhost images not found in a site's source code.
+         Prevent running on iframes.
 
 2.6 -    Fixed: Race condition issue in Chromium-based browsers.
 
@@ -85,26 +89,35 @@
   }
 
   function unblock() {
-    const $$ = document.querySelectorAll.bind(document);
-    $$('img, a').forEach(el => {
-      ['src', 'href'].forEach(attr => {
-        const v = el[attr];
-        if (v) {
-          const u = proxyUrl(v);
-          if (u) {
-            el[attr] = u;
+    if (
+        document.documentElement.innerHTML.includes("//i.imgur.com") ||
+        document.documentElement.innerHTML.includes(".pixhost.")
+    ) {
+      console.log("Imgur Images Unblocker: Mutation. unblock() is executed!");
+
+      const $$ = document.querySelectorAll.bind(document);
+      $$('img, a').forEach(el => {
+        ['src', 'href'].forEach(attr => {
+          const v = el[attr];
+          if (v) {
+            const u = proxyUrl(v);
+            if (u) {
+              el[attr] = u;
+            }
           }
+        });
+      });
+
+      $$('[style*="i.imgur.com"], [style*=".pixhost."]').forEach(el => {
+        const bg = el.style.backgroundImage;
+        if (bg && !bg.includes('proxy.duckduckgo')) {
+          el.style.backgroundImage = bg.replace(/https:\/\/(?:[a-z]+\d*\.)?pixhost\.[^)"']+/g, m => proxy + m)
+                                       .replace(/https?:\/\/i\.imgur\.com[^)"']+/g, m => proxy + m);
         }
       });
-    });
-
-    $$('[style*="i.imgur.com"], [style*=".pixhost."]').forEach(el => {
-      const bg = el.style.backgroundImage;
-      if (bg && !bg.includes('proxy.duckduckgo')) {
-        el.style.backgroundImage = bg.replace(/https:\/\/(?:[a-z]+\d*\.)?pixhost\.[^)"']+/g, m => proxy + m)
-                                     .replace(/https?:\/\/i\.imgur\.com[^)"']+/g, m => proxy + m);
-      }
-    });
+    } else {
+        // console.log("Imgur Images Unblocker: Mutation. Imgur/PIXhost images not found!");
+    }
   }
 
   function startObserver() {
@@ -112,9 +125,8 @@
     const observer = new MutationObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        console.log("Imgur Images Unblocker: Mutation unblock() is executed!");
         unblock();
-      }, 70); // debounce: time to wait after last mutation before calling unblock()
+      }, 100); // debounce: time to wait after last mutation before calling unblock()
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
@@ -124,8 +136,9 @@
         !document.documentElement.innerHTML.includes("//i.imgur.com") &&
         !document.documentElement.innerHTML.includes(".pixhost.")
        ) {
-      console.log("Imgur Images Unblocker: Unblock not running: Imgur/PIXhost images not found!");
-      return;
+      console.log(window.location.href);
+      console.log("Imgur Images Unblocker: Imgur/PIXhost images not found in page source. Starting MutationObserver!");
+      startObserver();
     } else {
       console.log("Imgur Images Unblocker: DOMContentLoaded unblock() is executed!");
       unblock();
