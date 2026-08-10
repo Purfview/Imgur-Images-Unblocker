@@ -136,7 +136,6 @@
         !document.documentElement.innerHTML.includes("//i.imgur.com") &&
         !document.documentElement.innerHTML.includes(".pixhost.")
        ) {
-      console.log(window.location.href);
       console.log("Imgur Images Unblocker: Imgur/PIXhost images not found in page source. Starting MutationObserver!");
       startObserver();
     } else {
