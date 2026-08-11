@@ -1,7 +1,7 @@
 // ==UserScript==
 //
 // @name         Imgur Images Unblocker
-// @version      2.7
+// @version      2.8
 // @namespace    https://github.com/Purfview/Imgur-Images-Unblocker
 // @description  Loads images from Imgur/PIXhost in the blocked countries
 // @icon         https://proxy.duckduckgo.com/iu/?u=https://imgur.com/favicon.ico
@@ -18,6 +18,8 @@
 //
 // ==/UserScript==
 /*=========================  Version History  ==================================
+
+2.8 -    Added support for pixho.st domain
 
 2.7 -    Allow MutationObserver if Imgur/PIXhost images not found in a site's source code.
          Prevent running on iframes.
@@ -72,8 +74,10 @@
   function proxyUrl(url) {
     if (url.startsWith('https://i.imgur.com')) {
       return proxy + 'https://i.imgur.com' + url.slice('https://i.imgur.com'.length);
+
     } else if (url.startsWith('http://i.imgur.com')) {
         return proxy + 'https://i.imgur.com' + url.slice('http://i.imgur.com'.length);
+
     } else if (url.match(/^https:\/\/pixhost\.[a-z.]+\/show\//)) {
         const [, m] = url.match(/^https:\/\/pixhost\.[a-z.]+\/show\/(.+)$/);
         const thumb = document.querySelector(`img[src*="thumbs/${m}"]`);
@@ -81,8 +85,21 @@
         const server = thumb.src.match(/t(\d+)\.pixhost\./);
         if (!server) return false;
         return proxy + `https://img${server[1]}.pixhost.to/images/${m}`;
+
+    } else if (url.match(/^https:\/\/pixho\.st\/show\//)) {
+        const [, m] = url.match(/^https:\/\/pixho\.st\/show\/(.+)$/);
+        const thumb = document.querySelector(`img[src*="thumbs/${m}"]`);
+        if (!thumb) return false;
+        const server = thumb.src.match(/t(\d+)\.pixho\.st/);
+        if (!server) return false;
+        return proxy + `https://img${server[1]}.pixhost.to/images/${m}`;
+
     } else if (url.match(/^https:\/\/(?:[a-z]+\d*\.)?pixhost\./)) {
         return url.replace(/^https:\/\/(?:[a-z]+\d*\.)?pixhost\./, m => proxy + m);
+
+    } else if (url.match(/^https:\/\/(?:[a-z]+\d*\.)?pixho\.st/)) {
+        return url.replace(/^https:\/\/(?:[a-z]+\d*\.)?pixho\.st/, m => proxy + m);
+
     } else {
         return false;
     }
@@ -91,7 +108,8 @@
   function unblock() {
     if (
         document.documentElement.innerHTML.includes("//i.imgur.com") ||
-        document.documentElement.innerHTML.includes(".pixhost.")
+        document.documentElement.innerHTML.includes(".pixhost.") ||
+        document.documentElement.innerHTML.includes(".pixho.st")
     ) {
       console.log("Imgur Images Unblocker: Mutation. unblock() is executed!");
 
@@ -108,10 +126,11 @@
         });
       });
 
-      $$('[style*="i.imgur.com"], [style*=".pixhost."]').forEach(el => {
+      $$('[style*="i.imgur.com"], [style*=".pixhost."], [style*=".pixho.st"]').forEach(el => {
         const bg = el.style.backgroundImage;
         if (bg && !bg.includes('proxy.duckduckgo')) {
           el.style.backgroundImage = bg.replace(/https:\/\/(?:[a-z]+\d*\.)?pixhost\.[^)"']+/g, m => proxy + m)
+                                       .replace(/https:\/\/(?:[a-z]+\d*\.)?pixho\.st[^)"']+/g, m => proxy + m)
                                        .replace(/https?:\/\/i\.imgur\.com[^)"']+/g, m => proxy + m);
         }
       });
@@ -134,7 +153,8 @@
   function mainFunc() {
     if (
         !document.documentElement.innerHTML.includes("//i.imgur.com") &&
-        !document.documentElement.innerHTML.includes(".pixhost.")
+        !document.documentElement.innerHTML.includes(".pixhost.") &&
+        !document.documentElement.innerHTML.includes(".pixho.st")
        ) {
       console.log("Imgur Images Unblocker: Imgur/PIXhost images not found in page source. Starting MutationObserver!");
       startObserver();
@@ -146,8 +166,8 @@
   }
 
   const x = location.href;
-  if (x.endsWith(".png") || x.endsWith(".jpg") || x.endsWith(".jpeg") || x.endsWith(".gif") || x.endsWith(".webp")) {
-    if (!x.startsWith("https://proxy") && (x.includes("//i.imgur.com") || x.includes(".pixhost."))) {
+  if (x.endsWith(".png") || x.endsWith(".jpg") || x.endsWith(".jpeg") || x.endsWith(".gif") || x.endsWith(".webp") || x.endsWith(".avif")) {
+    if (!x.startsWith("https://proxy") && (x.includes("//i.imgur.com") || x.includes(".pixhost.") || x.includes(".pixho.st"))) {
       window.location.assign(proxy + x);
       return;
     }
